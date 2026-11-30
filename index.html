@@ -48,6 +48,28 @@
 
       <!-- Кнопки управления в шапке -->
       <div class="flex flex-wrap items-center gap-2">
+        <!-- Переключатель режимов: Справочник / Проверка результатов (скрыт от всех, кроме владельца) -->
+        <div id="mainNavTabsBox" class="hidden inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/80">
+          <button
+            type="button"
+            id="navTabDirectoryBtn"
+            onclick="window.appSwitchMainTab && window.appSwitchMainTab('directory')"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-slate-900 shadow-xs transition-all cursor-pointer"
+          >
+            Справочник
+          </button>
+          <button
+            type="button"
+            id="navTabResultsBtn"
+            onclick="window.appSwitchMainTab && window.appSwitchMainTab('results')"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer"
+          >
+            <svg class="w-4 h-4 text-blue-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            <span>Результаты</span>
+          </button>
+        </div>
         <!-- Кнопка входа для гостей -->
         <button
           type="button"
@@ -258,6 +280,73 @@
         <div id="localEmptyState" class="hidden py-12 px-4 text-center text-slate-500 text-sm">
           По вашему запросу в этом виде спорта ничего не найдено.
         </div>
+      </div>
+    </section>
+
+
+    <!-- ЭКРАН 3: ПРОВЕРКА РЕЗУЛЬТАТОВ ПО СКРИНШОТУ -->
+    <section id="results-view" class="hidden fade-in space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onclick="window.appSwitchMainTab && window.appSwitchMainTab('directory')"
+          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 hover:border-slate-300 text-slate-700 font-medium text-sm shadow-sm transition-all cursor-pointer"
+        >
+          <span>&larr; Вернуться в справочник</span>
+        </button>
+
+        <span class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/70">
+          NBA G-лига &bull; Проверка по запросу
+        </span>
+      </div>
+
+      <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900">Проверка результата по скриншоту</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1">
+            Нажмите <kbd class="px-1.5 py-0.5 text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-300 rounded">Ctrl + V</kbd> на этой вкладке, перетащите скриншот матча в область ниже или выберите файл с устройства.
+          </p>
+        </div>
+
+        <div
+          id="screenshotDropZone"
+          class="border-2 border-dashed border-slate-300 hover:border-blue-400 rounded-2xl p-8 text-center bg-slate-50/70 hover:bg-blue-50/30 transition-all cursor-pointer"
+        >
+          <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto mb-3">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+            </svg>
+          </div>
+          <div class="text-sm sm:text-base font-semibold text-slate-800">Вставьте скриншот матча (Ctrl + V)</div>
+          <div class="text-xs text-slate-500 mt-1 mb-4">Поддерживаются PNG, JPG, WebP из линии или админки (на русском или английском)</div>
+          <input type="file" id="screenshotFileInput" accept="image/*" class="hidden">
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              id="pickScreenshotBtn"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors cursor-pointer"
+            >
+              Выбрать файл
+            </button>
+            <button
+              type="button"
+              id="clearScreenshotBtn"
+              class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
+            >
+              Очистить
+            </button>
+          </div>
+        </div>
+
+        <div id="screenshotPreviewBox" class="hidden pt-2">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Загруженный скриншот</div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex justify-center">
+            <img id="screenshotPreviewImg" alt="Скриншот матча" class="max-h-56 rounded-lg object-contain shadow-xs">
+          </div>
+        </div>
+
+        <div id="screenshotStatusBox" class="hidden"></div>
+        <div id="screenshotResultCard" class="hidden"></div>
       </div>
     </section>
 
@@ -511,7 +600,9 @@
 
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbxviCVTZIOEetY5R90w8VfYcGtkqA7h4K1TqoGKKLdhFOvq7nP5fMitOCvEyvyAuKL_7g/exec';
+    const RESULTS_WORKER_URL = 'https://regional-line-results.bugrovdark96.workers.dev/check-screenshot';
     const STORAGE_AUTH_KEY = 'rl_editor_auth_v1';
+    const STORAGE_DEV_KEY = 'rl_owner_dev_mode_v1';
 
     const SPORTS_DATA = [
       {
@@ -865,6 +956,10 @@
       try {
         const homeView = document.getElementById('home-view');
         const sportDetailView = document.getElementById('sport-view');
+        const resultsView = document.getElementById('results-view');
+        const mainNavTabsBox = document.getElementById('mainNavTabsBox');
+        const navTabDirectoryBtn = document.getElementById('navTabDirectoryBtn');
+        const navTabResultsBtn = document.getElementById('navTabResultsBtn');
         const sportsGrid = document.getElementById('sportsGrid');
         const totalStatsBadge = document.getElementById('totalStatsBadge');
         const headerSummaryBadge = document.getElementById('headerSummaryBadge');
@@ -937,6 +1032,57 @@
         function isEditorLoggedIn() {
           return Boolean(currentEditor && currentEditor.key);
         }
+
+        function isOwnerDevMode() {
+          try {
+            return localStorage.getItem(STORAGE_DEV_KEY) === '1';
+          } catch (_) {
+            return false;
+          }
+        }
+
+        function syncOwnerDevUI() {
+          const isDev = isOwnerDevMode();
+          if (mainNavTabsBox) {
+            mainNavTabsBox.classList.toggle('hidden', !isDev);
+          }
+          if (!isDev && currentView === 'results') {
+            navigateHome();
+          }
+        }
+
+        function setOwnerDevMode(enabled, silent = false) {
+          try {
+            if (enabled) {
+              localStorage.setItem(STORAGE_DEV_KEY, '1');
+            } else {
+              localStorage.removeItem(STORAGE_DEV_KEY);
+            }
+          } catch (_) {}
+          syncOwnerDevUI();
+          if (!silent) {
+            showToast(enabled ? 'Режим разработчика включён: вкладка «Результаты» открыта.' : 'Режим разработчика выключен.');
+          }
+        }
+
+        // Проверяем параметр ?dev=1 или ?dev=0 в адресной строке при открытии
+        (function checkUrlDevParam() {
+          try {
+            const params = new URLSearchParams(window.location.search);
+            const devParam = params.get('dev');
+            if (devParam === '1') {
+              localStorage.setItem(STORAGE_DEV_KEY, '1');
+              params.delete('dev');
+              const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
+              window.history.replaceState({}, '', cleanUrl);
+            } else if (devParam === '0') {
+              localStorage.removeItem(STORAGE_DEV_KEY);
+              params.delete('dev');
+              const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
+              window.history.replaceState({}, '', cleanUrl);
+            }
+          } catch (_) {}
+        })();
 
         function showToast(text) {
           toastNotification.textContent = text;
@@ -1429,6 +1575,44 @@
         }
         window.appToggleGuide = toggleGuide;
 
+        function syncTopNavTabs(activeTab) {
+          const isResults = activeTab === 'results';
+          if (navTabDirectoryBtn && navTabResultsBtn) {
+            navTabDirectoryBtn.className = isResults
+              ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer'
+              : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-slate-900 shadow-xs transition-all cursor-pointer';
+            navTabResultsBtn.className = isResults
+              ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-blue-700 shadow-xs transition-all cursor-pointer'
+              : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+          }
+        }
+
+        function switchMainTab(tabName) {
+          if (tabName === 'results') {
+            if (!isOwnerDevMode()) {
+              navigateHome();
+              return;
+            }
+            currentView = 'results';
+            homeView.classList.add('hidden');
+            homeView.style.display = 'none';
+            sportDetailView.classList.add('hidden');
+            sportDetailView.style.display = 'none';
+
+            resultsView.classList.remove('hidden');
+            resultsView.style.display = 'block';
+            syncTopNavTabs('results');
+
+            try {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            } catch (_) {
+              window.scrollTo(0, 0);
+            }
+          } else {
+            navigateHome();
+          }
+        }
+
         function openSportView(idx) {
           const sportIndex = Number(idx);
           if (Number.isNaN(sportIndex) || !SPORTS_DATA[sportIndex]) return;
@@ -1437,9 +1621,12 @@
           activeSportIndex = sportIndex;
           homeView.classList.add('hidden');
           homeView.style.display = 'none';
+          resultsView.classList.add('hidden');
+          resultsView.style.display = 'none';
 
           sportDetailView.classList.remove('hidden');
           sportDetailView.style.display = 'block';
+          syncTopNavTabs('directory');
 
           if (localSearchInput) localSearchInput.value = '';
           renderSportDetail(sportIndex, '');
@@ -1456,9 +1643,12 @@
           activeSportIndex = null;
           sportDetailView.classList.add('hidden');
           sportDetailView.style.display = 'none';
+          resultsView.classList.add('hidden');
+          resultsView.style.display = 'none';
 
           homeView.classList.remove('hidden');
           homeView.style.display = 'block';
+          syncTopNavTabs('directory');
 
           try {
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1467,6 +1657,7 @@
           }
         }
 
+        window.appSwitchMainTab = switchMainTab;
         window.appOpenSport = openSportView;
         window.appNavigateHome = navigateHome;
 
@@ -1686,7 +1877,274 @@
           localSearchInput.focus();
         });
 
+        // --- ЛОГИКА ПРОВЕРКИ РЕЗУЛЬТАТОВ ПО СКРИНШОТУ ---
+        const screenshotDropZone = document.getElementById('screenshotDropZone');
+        const screenshotFileInput = document.getElementById('screenshotFileInput');
+        const pickScreenshotBtn = document.getElementById('pickScreenshotBtn');
+        const clearScreenshotBtn = document.getElementById('clearScreenshotBtn');
+        const screenshotPreviewBox = document.getElementById('screenshotPreviewBox');
+        const screenshotPreviewImg = document.getElementById('screenshotPreviewImg');
+        const screenshotStatusBox = document.getElementById('screenshotStatusBox');
+        const screenshotResultCard = document.getElementById('screenshotResultCard');
+
+        function resetScreenshotChecker() {
+          if (screenshotFileInput) screenshotFileInput.value = '';
+          if (screenshotPreviewBox) screenshotPreviewBox.classList.add('hidden');
+          if (screenshotPreviewImg) screenshotPreviewImg.src = '';
+          if (screenshotStatusBox) {
+            screenshotStatusBox.classList.add('hidden');
+            screenshotStatusBox.innerHTML = '';
+          }
+          if (screenshotResultCard) {
+            screenshotResultCard.classList.add('hidden');
+            screenshotResultCard.innerHTML = '';
+          }
+          if (clearScreenshotBtn) clearScreenshotBtn.classList.add('hidden');
+        }
+
+        function fileToBase64(file) {
+          return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const dataUrl = String(reader.result || '');
+              const commaIdx = dataUrl.indexOf(',');
+              resolve({
+                dataUrl,
+                base64: commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl,
+                mimeType: file.type || 'image/png'
+              });
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+        }
+
+        function renderScreenshotResultCard(data) {
+          const gameUrlSafe = escapeHtml(data.gameUrl || 'https://gleague.nba.com/schedule');
+          const pbpUrlSafe = escapeHtml(data.playByPlayUrl || data.gameUrl || 'https://gleague.nba.com/schedule');
+
+          const linksHtml = `
+            <div class="mt-4 pt-3 border-t border-black/10 flex flex-wrap items-center gap-2.5">
+              <a
+                href="${gameUrlSafe}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors"
+              >
+                <span>Открыть матч (Game Story)</span>
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3"></path>
+                </svg>
+              </a>
+              <a
+                href="${pbpUrlSafe}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs sm:text-sm font-semibold transition-colors"
+              >
+                <span>Открыть Play-By-Play</span>
+                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3"></path>
+                </svg>
+              </a>
+            </div>
+          `;
+
+          if (!data.found) {
+            screenshotResultCard.innerHTML = `
+              <div class="p-5 rounded-2xl border border-amber-300 bg-amber-50/90 text-slate-900 fade-in">
+                <div class="text-xs font-bold uppercase tracking-wider text-amber-800 mb-1">Матч не найден в расписании</div>
+                <div class="text-sm text-slate-700">${escapeHtml(data.message || 'Не удалось сопоставить команды со скриншота с текущими матчами NBA G League.')}</div>
+                ${linksHtml}
+              </div>
+            `;
+            screenshotResultCard.classList.remove('hidden');
+            return;
+          }
+
+          const isPartialOrPending =
+            data.state === 'FINAL_NO_QUARTERS' ||
+            data.state === 'LIVE_NO_QUARTERS' ||
+            data.state === 'LIVE_PARTIAL' ||
+            data.state === 'NOT_STARTED';
+
+          const cardClasses = isPartialOrPending
+            ? 'border-amber-300 bg-amber-50/80'
+            : 'border-emerald-300 bg-emerald-50/80';
+
+          const badgeClasses = isPartialOrPending
+            ? 'bg-amber-100 text-amber-900 border-amber-300'
+            : 'bg-emerald-100 text-emerald-900 border-emerald-300';
+
+          const lastQuarterHtml = data.lastQuarter
+            ? `
+              <div class="mt-3 p-3 rounded-xl bg-white/90 border border-black/10">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Последний результат четверти</div>
+                <div class="text-base sm:text-lg font-bold text-slate-900 mt-0.5">${escapeHtml(data.lastQuarter.formatted)}</div>
+              </div>
+            `
+            : `
+              <div class="mt-3 p-3 rounded-xl bg-white/80 border border-amber-200 text-xs sm:text-sm font-medium text-amber-900">
+                Четверти: пока не опубликованы на сайте лиги
+              </div>
+            `;
+
+          const allQuartersHtml = (Array.isArray(data.quarters) && data.quarters.length > 0)
+            ? `
+              <div class="mt-3 flex flex-wrap gap-1.5">
+                ${data.quarters.map(q => `
+                  <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700">
+                    ${escapeHtml(q.text)}
+                  </span>
+                `).join('')}
+              </div>
+            `
+            : '';
+
+          const recognizedHint = (data.recognized && (data.recognized.team1 || data.recognized.team2))
+            ? `<div class="text-[11px] text-slate-500 mt-1">Распознано со скрина: ${escapeHtml(data.recognized.team1 || '?')} — ${escapeHtml(data.recognized.team2 || '?')}${data.recognized.hasOvertimeMarkOnScreen ? ' (с ОТ)' : ''}</div>`
+            : '';
+
+          screenshotResultCard.innerHTML = `
+            <div class="p-5 rounded-2xl border ${cardClasses} fade-in">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${badgeClasses}">
+                  ${escapeHtml(data.statusLabel || 'Результат')}
+                </span>
+                ${data.gameId ? `<span class="text-xs text-slate-400">ID: ${escapeHtml(data.gameId)}</span>` : ''}
+              </div>
+
+              <h3 class="text-lg sm:text-xl font-bold text-slate-900 mt-2.5">
+                ${escapeHtml(data.matchTitle || '')}
+              </h3>
+              ${recognizedHint}
+
+              <div class="mt-3 flex flex-wrap items-baseline gap-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Общий счёт:</span>
+                <span class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">${escapeHtml(data.totalScore || '— : —')}</span>
+              </div>
+
+              ${lastQuarterHtml}
+              ${allQuartersHtml}
+
+              ${data.message ? `<p class="text-xs sm:text-sm text-slate-700 mt-3 leading-relaxed">${escapeHtml(data.message)}</p>` : ''}
+
+              ${linksHtml}
+            </div>
+          `;
+          screenshotResultCard.classList.remove('hidden');
+        }
+
+        async function processMatchScreenshot(file) {
+          if (!file || !file.type.startsWith('image/')) return;
+
+          // Если пользователь нажал Ctrl+V в справочнике — автоматически открываем вкладку "Результаты"
+          if (currentView !== 'results') {
+            switchMainTab('results');
+          }
+
+          screenshotResultCard.classList.add('hidden');
+          screenshotResultCard.innerHTML = '';
+          screenshotStatusBox.className = 'p-4 rounded-xl bg-blue-50 border border-blue-200 text-sm text-blue-800 flex items-center gap-3 fade-in';
+          screenshotStatusBox.innerHTML = `
+            <svg class="w-5 h-5 text-blue-600 animate-spin shrink-0" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+            <span>Распознаю матч со скриншота и запрашиваю актуальный счёт на сайте лиги...</span>
+          `;
+          screenshotStatusBox.classList.remove('hidden');
+
+          try {
+            const { dataUrl, base64, mimeType } = await fileToBase64(file);
+            screenshotPreviewImg.src = dataUrl;
+            screenshotPreviewBox.classList.remove('hidden');
+            clearScreenshotBtn.classList.remove('hidden');
+
+            const res = await fetch(RESULTS_WORKER_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ imageBase64: base64, mimeType })
+            });
+
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+              throw new Error(data.error || `Ошибка сервера (${res.status})`);
+            }
+
+            screenshotStatusBox.classList.add('hidden');
+            renderScreenshotResultCard(data);
+          } catch (err) {
+            screenshotStatusBox.className = 'p-4 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-800 fade-in';
+            screenshotStatusBox.textContent = 'Не удалось проверить скриншот: ' + (err.message || err);
+            screenshotStatusBox.classList.remove('hidden');
+          }
+        }
+
+        if (pickScreenshotBtn && screenshotFileInput) {
+          pickScreenshotBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            screenshotFileInput.click();
+          });
+          screenshotDropZone.addEventListener('click', () => screenshotFileInput.click());
+          screenshotFileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+              processMatchScreenshot(e.target.files[0]);
+            }
+          });
+        }
+
+        if (clearScreenshotBtn) {
+          clearScreenshotBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            resetScreenshotChecker();
+          });
+        }
+
+        if (screenshotDropZone) {
+          screenshotDropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            screenshotDropZone.classList.add('border-blue-500', 'bg-blue-50/60');
+          });
+          screenshotDropZone.addEventListener('dragleave', () => {
+            screenshotDropZone.classList.remove('border-blue-500', 'bg-blue-50/60');
+          });
+          screenshotDropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            screenshotDropZone.classList.remove('border-blue-500', 'bg-blue-50/60');
+            const file = e.dataTransfer?.files?.[0];
+            if (file && file.type.startsWith('image/')) {
+              processMatchScreenshot(file);
+            }
+          });
+        }
+
+        window.addEventListener('paste', (e) => {
+          // Вкладка «Результаты» доступна только в режиме владельца
+          if (!isOwnerDevMode()) return;
+
+          // Не перехватываем вставку, если открыто модальное окно логина или добавления/редактирования ссылки
+          const anyModalOpen =
+            (loginModal && !loginModal.classList.contains('hidden')) ||
+            (addLinkModal && !addLinkModal.classList.contains('hidden')) ||
+            (editLinkModal && !editLinkModal.classList.contains('hidden'));
+          if (anyModalOpen) return;
+
+          const items = e.clipboardData?.items || [];
+          for (const item of items) {
+            if (item.type && item.type.startsWith('image/')) {
+              const file = item.getAsFile();
+              if (file) {
+                e.preventDefault();
+                processMatchScreenshot(file);
+              }
+              break;
+            }
+          }
+        });
+
         restoreEditorSession();
+        syncOwnerDevUI();
         renderHomeGrid();
         navigateHome();
         loadRemoteLinks();
