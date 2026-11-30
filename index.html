@@ -295,9 +295,7 @@
           <span>&larr; Вернуться в справочник</span>
         </button>
 
-        <span class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/70">
-          NBA G-лига &bull; Проверка по запросу
-        </span>
+
       </div>
 
       <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
@@ -318,7 +316,7 @@
             </svg>
           </div>
           <div class="text-sm sm:text-base font-semibold text-slate-800">Вставьте скриншот матча (Ctrl + V)</div>
-          <div class="text-xs text-slate-500 mt-1 mb-4">Поддерживаются PNG, JPG, WebP из линии или админки (на русском или английском)</div>
+          <div class="text-xs text-slate-500 mt-1 mb-4">Поддерживаются PNG, JPG, WebP (на русском или английском)</div>
           <input type="file" id="screenshotFileInput" accept="image/*" class="hidden">
           <div class="flex flex-wrap items-center justify-center gap-2">
             <button
@@ -2057,98 +2055,74 @@
           return [];
         }
 
+        function isZeroOvertimeLabel(text) {
+          const s = String(text || '').trim();
+          if (!s) return false;
+          // Ищем овертайм в начале строки: OT, OT1, OT 1, Овертайм и т.д.
+          if (!/^(?:ot|овертайм)\s*\d*/i.test(s)) return false;
+          // Счёт самого периода (до скобок)
+          const beforeParen = s.split('(')[0];
+          const periodMatch = beforeParen.match(/(\d+)\s*[:\-]\s*(\d+)/);
+          if (!periodMatch) return false;
+          const p1 = parseInt(periodMatch[1], 10);
+          const p2 = parseInt(periodMatch[2], 10);
+          return p1 === 0 && p2 === 0;
+        }
+
         function orientMatchResultToScreenshot(data) {
-          if (!data || !data.found || !data.matchTitle || !data.recognized) return data;
+          if (!data || !data.found) return data;
 
-          const parts = extractTeamsFromMatchTitle(data.matchTitle);
-          if (parts.length !== 2) return data;
-
-          const apiTeam1 = parts[0];
-          const apiTeam2 = parts[1];
-          const apiT1Norm = normalizeTeamLookupKey(apiTeam1);
-          const apiT2Norm = normalizeTeamLookupKey(apiTeam2);
-
-          const recT1Canon = resolveCanonicalTeamEn(data.recognized.team1);
-          const recT2Canon = resolveCanonicalTeamEn(data.recognized.team2);
-
-          if (!recT1Canon || !recT2Canon) return data;
-
-          const directMatch = areTeamsMatching(recT1Canon, apiT1Norm) && areTeamsMatching(recT2Canon, apiT2Norm);
-          const reversedMatch = areTeamsMatching(recT1Canon, apiT2Norm) && areTeamsMatching(recT2Canon, apiT1Norm);
-
-          let workingData = data;
-          let isSwappedToScreenOrder = false;
-
-          if (reversedMatch && !directMatch) {
-            const swappedQuarters = Array.isArray(data.quarters)
-              ? data.quarters.map(q => ({
-                  ...q,
-                  text: swapPeriodAndCumulativeScores(q.text)
-                }))
-              : data.quarters;
-
-            const swappedLastQuarter = data.lastQuarter
-              ? {
-                  ...data.lastQuarter,
-                  formatted: swapPeriodAndCumulativeScores(data.lastQuarter.formatted)
-                }
-              : data.lastQuarter;
-
-            workingData = {
-              ...data,
-              matchTitle: `${apiTeam2} — ${apiTeam1}`,
-              totalScore: String(data.totalScore || '').replace(/(\d+)\s*:\s*(\d+)/, '$2 : $1'),
-              lastQuarter: swappedLastQuarter,
-              quarters: swappedQuarters
-            };
-            isSwappedToScreenOrder = true;
-          }
-
-          // Убираем фантомный овертайм OT1: 0:0 (если ОТ не было на самом деле: 0:0 и счёт уже равен финальному)
-          const totalPair = String(workingData.totalScore || '').match(/(\d+)\s*:\s*(\d+)/);
-          const isZeroOtEntry = (txt) => {
-            const s = String(txt || '').trim();
-            if (!/^ot\s*\d*/i.test(s)) return false;
-            const mainPart = s.replace(/\([^)]*\)/g, '');
-            const periodScore = mainPart.match(/(\d+)\s*:\s*(\d+)/);
-            if (!periodScore) return false;
-            const otHome = parseInt(periodScore[1], 10);
-            const otAway = parseInt(periodScore[2], 10);
-            if (otHome !== 0 || otAway !== 0) return false;
-
-            const parenScore = s.match(/\((?:сч[её]т|score)?\s*(\d+)\s*:\s*(\d+)\)/i);
-            if (parenScore && totalPair) {
-              const pHome = parseInt(parenScore[1], 10);
-              const pAway = parseInt(parenScore[2], 10);
-              const tHome = parseInt(totalPair[1], 10);
-              const tAway = parseInt(totalPair[2], 10);
-              return pHome === tHome && pAway === tAway;
-            }
-            return true;
+          const parts = data.matchTitle ? extractTeamsFromMatchTitle(data.matchTitle) : [];
+          let workingData = {
+            ...data,
+            quarters: Array.isArray(data.quarters) ? data.quarters.slice() : [],
+            lastQuarter: data.lastQuarter ? { ...data.lastQuarter } : null,
+            isSwappedToScreenOrder: false
           };
 
-          const cleanQuarters = Array.isArray(workingData.quarters)
-            ? workingData.quarters.filter(q => !isZeroOtEntry(q && q.text))
-            : workingData.quarters;
+          if (parts.length === 2 && data.recognized) {
+            const apiTeam1 = parts[0];
+            const apiTeam2 = parts[1];
+            const apiT1Norm = normalizeTeamLookupKey(apiTeam1);
+            const apiT2Norm = normalizeTeamLookupKey(apiTeam2);
 
-          let cleanLastQuarter = workingData.lastQuarter;
-          if (cleanLastQuarter && isZeroOtEntry(cleanLastQuarter.formatted)) {
-            if (Array.isArray(cleanQuarters) && cleanQuarters.length > 0) {
-              cleanLastQuarter = {
-                ...cleanLastQuarter,
-                formatted: cleanQuarters[cleanQuarters.length - 1].text
+            const recT1Canon = resolveCanonicalTeamEn(data.recognized.team1);
+            const recT2Canon = resolveCanonicalTeamEn(data.recognized.team2);
+
+            const directMatch = recT1Canon && recT2Canon &&
+              areTeamsMatching(recT1Canon, apiT1Norm) && areTeamsMatching(recT2Canon, apiT2Norm);
+            const reversedMatch = recT1Canon && recT2Canon &&
+              areTeamsMatching(recT1Canon, apiT2Norm) && areTeamsMatching(recT2Canon, apiT1Norm);
+
+            if (reversedMatch && !directMatch) {
+              workingData.matchTitle = `${apiTeam2} — ${apiTeam1}`;
+              workingData.totalScore = String(workingData.totalScore || '').replace(/(\d+)\s*:\s*(\d+)/, '$2 : $1');
+              workingData.quarters = workingData.quarters.map(q => ({
+                ...q,
+                text: swapPeriodAndCumulativeScores(q.text)
+              }));
+              if (workingData.lastQuarter && workingData.lastQuarter.formatted) {
+                workingData.lastQuarter.formatted = swapPeriodAndCumulativeScores(workingData.lastQuarter.formatted);
+              }
+              workingData.isSwappedToScreenOrder = true;
+            }
+          }
+
+          // Всегда удаляем нулевой овертайм OT1: 0:0, если он есть в quarters или в lastQuarter
+          workingData.quarters = workingData.quarters.filter(q => !isZeroOvertimeLabel(q && q.text));
+
+          if (workingData.lastQuarter && isZeroOvertimeLabel(workingData.lastQuarter.formatted)) {
+            if (workingData.quarters.length > 0) {
+              workingData.lastQuarter = {
+                ...workingData.lastQuarter,
+                formatted: workingData.quarters[workingData.quarters.length - 1].text
               };
             } else {
-              cleanLastQuarter = null;
+              workingData.lastQuarter = null;
             }
           }
 
-          return {
-            ...workingData,
-            quarters: cleanQuarters,
-            lastQuarter: cleanLastQuarter,
-            isSwappedToScreenOrder
-          };
+          return workingData;
         }
 
         function renderScreenshotResultCard(rawData) {
@@ -2206,25 +2180,28 @@
           }
 
           function extractLastPlayByPlayPair(matchData) {
-            // Приоритет 1: явные поля play-by-play из ответа воркера
-            if (Array.isArray(matchData.playByPlay) && matchData.playByPlay.length > 0) {
-              for (let i = matchData.playByPlay.length - 1; i >= 0; i--) {
-                const entry = matchData.playByPlay[i];
-                const rawEntry = typeof entry === 'string'
-                  ? entry
-                  : (entry && typeof entry === 'object' ? (entry.score || entry.text || entry.summary || '') : '');
-                const pair = parseScorePair(rawEntry);
-                if (pair) return { pair, sourceLabel: 'Play-By-Play' };
+            // Приоритет 1: явные поля play-by-play / events из ответа воркера
+            for (const arrKey of ['playByPlay', 'pbp', 'plays', 'events']) {
+              const arr = matchData[arrKey];
+              if (Array.isArray(arr) && arr.length > 0) {
+                for (let i = arr.length - 1; i >= 0; i--) {
+                  const entry = arr[i];
+                  const rawEntry = typeof entry === 'string'
+                    ? entry
+                    : (entry && typeof entry === 'object' ? (entry.score || entry.runningScore || entry.text || entry.description || entry.summary || '') : '');
+                  const pair = parseScorePair(rawEntry);
+                  if (pair) return { pair, sourceLabel: 'Play-By-Play' };
+                }
               }
             }
-            for (const key of ['lastPlayScore', 'playByPlayLastScore', 'pbpLastScore', 'lastPbpScore']) {
+            for (const key of ['lastPlayScore', 'playByPlayLastScore', 'pbpLastScore', 'lastPbpScore', 'lastScore']) {
               if (matchData[key]) {
                 const pair = parseScorePair(String(matchData[key]));
                 if (pair) return { pair, sourceLabel: 'Play-By-Play' };
               }
             }
 
-            // Приоритет 2: накопительный счёт в скобках у последнего периода/события
+            // Приоритет 2: накопительный счёт в скобках у последнего периода (уже после фильтрации OT1: 0:0)
             const quartersArr = Array.isArray(matchData.quarters) ? matchData.quarters : [];
             for (let i = quartersArr.length - 1; i >= 0; i--) {
               const qStr = String(quartersArr[i]?.text || '');
@@ -2253,24 +2230,54 @@
 
           const totalPair = parseScorePair(data.totalScore);
           const lastPbpInfo = extractLastPlayByPlayPair(data);
+          const workerMismatch = data.scoreMismatch || null;
+          const workerMsgHasMismatch = /не сходится с последним сч[её]том play-by-play/i.test(String(data.message || ''));
 
-          if (totalPair && lastPbpInfo && (lastPbpInfo.pair[0] !== totalPair[0] || lastPbpInfo.pair[1] !== totalPair[1])) {
+          let pbpPairForUi = null;
+          if (workerMismatch) {
+            const p1 = data.isSwappedToScreenOrder ? workerMismatch.pbpHome : workerMismatch.pbpVisitor;
+            const p2 = data.isSwappedToScreenOrder ? workerMismatch.pbpVisitor : workerMismatch.pbpHome;
+            pbpPairForUi = [Number(p1), Number(p2)];
+          } else if (workerMsgHasMismatch) {
+            const msgMatches = [...String(data.message || '').matchAll(/(\d+)\s*:\s*(\d+)/g)];
+            if (msgMatches.length >= 2) {
+              const rawPbp = [parseInt(msgMatches[1][1], 10), parseInt(msgMatches[1][2], 10)];
+              pbpPairForUi = data.isSwappedToScreenOrder ? [rawPbp[1], rawPbp[0]] : rawPbp;
+            }
+          }
+
+          if (
+            (totalPair && lastPbpInfo && (lastPbpInfo.pair[0] !== totalPair[0] || lastPbpInfo.pair[1] !== totalPair[1])) ||
+            workerMismatch ||
+            workerMsgHasMismatch
+          ) {
             hasScoreMismatch = true;
-            const diffHome = totalPair[0] - lastPbpInfo.pair[0];
-            const diffAway = totalPair[1] - lastPbpInfo.pair[1];
-            const formatDiff = (d) => (d > 0 ? `+${d}` : `${d}`);
+            const finalPairUi = totalPair || (workerMismatch ? (data.isSwappedToScreenOrder ? [workerMismatch.totalHome, workerMismatch.totalVisitor] : [workerMismatch.totalVisitor, workerMismatch.totalHome]) : null);
+            const pbpUi = pbpPairForUi || (lastPbpInfo ? lastPbpInfo.pair : null);
+
+            const diffLineHtml = (finalPairUi && pbpUi)
+              ? (() => {
+                  const d1 = finalPairUi[0] - pbpUi[0];
+                  const d2 = finalPairUi[1] - pbpUi[1];
+                  const fmt = (n) => (n > 0 ? `+${n}` : `${n}`);
+                  return `
+                    <div class="mt-0.5">
+                      Последний счёт Play-By-Play: <strong>${pbpUi[0]} : ${pbpUi[1]}</strong> &bull; Финальный счёт: <strong>${finalPairUi[0]} : ${finalPairUi[1]}</strong>
+                      <span class="text-rose-700 font-semibold">(расхождение: ${fmt(d1)} / ${fmt(d2)})</span>
+                    </div>
+                  `;
+                })()
+              : `<div class="mt-0.5">${escapeHtml(data.message || '')}</div>`;
+
             scoreMismatchWarningHtml = `
-              <div class="mt-3 p-3.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 flex items-start gap-2.5">
-                <svg class="w-5 h-5 text-rose-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <div class="mt-3 p-3.5 rounded-xl bg-rose-100/90 border-2 border-rose-400 text-rose-950 flex items-start gap-2.5 shadow-2xs">
+                <svg class="w-5 h-5 text-rose-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"></path>
                 </svg>
                 <div class="text-xs sm:text-sm leading-relaxed">
-                  <div class="font-bold text-rose-950">Внимание: финальный счёт не сходится с последним счётом в Play-By-Play!</div>
-                  <div class="mt-0.5">
-                    Последний счёт (${escapeHtml(lastPbpInfo.sourceLabel)}): <strong>${lastPbpInfo.pair[0]} : ${lastPbpInfo.pair[1]}</strong> &bull; Финальный счёт: <strong>${totalPair[0]} : ${totalPair[1]}</strong>
-                    <span class="text-rose-700 font-medium">(расхождение: ${formatDiff(diffHome)} / ${formatDiff(diffAway)})</span>
-                  </div>
-                  <div class="text-xs text-rose-700 mt-1">Откройте Play-By-Play и проверьте последнее событие перед закрытием матча.</div>
+                  <div class="font-bold text-rose-950">Внимание: финальный счёт не сходится с последним счётом Play-By-Play!</div>
+                  ${diffLineHtml}
+                  <div class="text-xs text-rose-800 mt-1">Откройте Play-By-Play и проверьте последнее событие перед закрытием матча.</div>
                 </div>
               </div>
             `;
@@ -2283,13 +2290,13 @@
             data.state === 'NOT_STARTED';
 
           const cardClasses = hasScoreMismatch
-            ? 'border-rose-300 bg-rose-50/60'
+            ? 'border-2 border-rose-500 bg-rose-50/85 shadow-sm'
             : (isPartialOrPending
               ? 'border-amber-300 bg-amber-50/80'
               : 'border-emerald-300 bg-emerald-50/80');
 
           const badgeClasses = hasScoreMismatch
-            ? 'bg-rose-100 text-rose-900 border-rose-300'
+            ? 'bg-rose-600 text-white border-rose-700'
             : (isPartialOrPending
               ? 'bg-amber-100 text-amber-900 border-amber-300'
               : 'bg-emerald-100 text-emerald-900 border-emerald-300');
@@ -2338,15 +2345,16 @@
               ${recognizedHint}
 
               <div class="mt-3 flex flex-wrap items-baseline gap-2">
-                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Общий счёт:</span>
-                <span class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">${escapeHtml(data.totalScore || '— : —')}</span>
+                <span class="text-xs font-semibold uppercase tracking-wider ${hasScoreMismatch ? 'text-rose-700' : 'text-slate-500'}">Общий счёт:</span>
+                <span class="text-2xl sm:text-3xl font-extrabold tracking-tight ${hasScoreMismatch ? 'text-rose-700' : 'text-slate-900'}">${escapeHtml(data.totalScore || '— : —')}</span>
+                ${hasScoreMismatch ? '<span class="ml-1 inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-rose-600 text-white">РАСХОЖДЕНИЕ С PBP</span>' : ''}
               </div>
 
               ${scoreMismatchWarningHtml}
               ${lastQuarterHtml}
               ${allQuartersHtml}
 
-              ${data.message ? `<p class="text-xs sm:text-sm text-slate-700 mt-3 leading-relaxed">${escapeHtml(data.message)}</p>` : ''}
+              ${(!hasScoreMismatch && data.message) ? `<p class="text-xs sm:text-sm text-slate-700 mt-3 leading-relaxed">${escapeHtml(data.message)}</p>` : ''}
 
               ${linksHtml}
             </div>
