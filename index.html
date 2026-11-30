@@ -1919,7 +1919,120 @@
           });
         }
 
-        function renderScreenshotResultCard(data) {
+        function normalizeTeamLookupKey(str) {
+          return String(str || '')
+            .toLowerCase()
+            .replace(/ё/g, 'е')
+            .replace(/[^a-zа-я0-9]+/gi, ' ')
+            .trim();
+        }
+
+        const RU_TO_EN_TEAM_ALIASES = {
+          'осеола меджик': 'osceola magic',
+          'оцеола меджик': 'osceola magic',
+          'техас лэджендс': 'texas legends',
+          'техас леджендс': 'texas legends',
+          'мемфис хастл': 'memphis hustle',
+          'рио гранде вэлли вайперс': 'rio grande valley vipers',
+          'рио гранде валлей вайперс': 'rio grande valley vipers',
+          'остин сперс': 'austin spurs',
+          'остин спёрс': 'austin spurs',
+          'бирмингем сквадрон': 'birmingham squadron',
+          'кэпитал сити гоу гоу': 'capital city go go',
+          'кливленд чардж': 'cleveland charge',
+          'колледж парк скайхокс': 'college park skyhawks',
+          'делавэр блю коутс': 'delaware blue coats',
+          'гранд рэпидс голд': 'grand rapids gold',
+          'гринсборо сворм': 'greensboro swarm',
+          'индиана мэд энтс': 'indiana mad ants',
+          'ноблсвилл бум': 'noblesville boom',
+          'айова вулвз': 'iowa wolves',
+          'лонг айленд нетс': 'long island nets',
+          'мэн селтикс': 'maine celtics',
+          'мексико сити капитанес': 'mexico city capitanes',
+          'мотор сити круз': 'motor city cruise',
+          'оклахома сити блю': 'oklahoma city blue',
+          'рэпторс 905': 'raptors 905',
+          'рип сити ремикс': 'rip city remix',
+          'солт лейк сити старз': 'salt lake city stars',
+          'сан диего клипперс': 'san diego clippers',
+          'санта круз уорриорз': 'santa cruz warriors',
+          'су фолс скайфорс': 'sioux falls skyforce',
+          'саут бей лейкерс': 'south bay lakers',
+          'стоктон кингз': 'stockton kings',
+          'велли санз': 'valley suns',
+          'вэлли санз': 'valley suns',
+          'уэстчестер никс': 'westchester knicks',
+          'вестчестер никс': 'westchester knicks',
+          'винди сити буллз': 'windy city bulls',
+          'висконсин херд': 'wisconsin herd',
+          'висконсин хёрд': 'wisconsin herd'
+        };
+
+        function resolveCanonicalTeamEn(rawTeam) {
+          const norm = normalizeTeamLookupKey(rawTeam);
+          if (!norm) return '';
+          if (RU_TO_EN_TEAM_ALIASES[norm]) return RU_TO_EN_TEAM_ALIASES[norm];
+          for (const [ruKey, enVal] of Object.entries(RU_TO_EN_TEAM_ALIASES)) {
+            if (norm.includes(ruKey) || ruKey.includes(norm)) {
+              return enVal;
+            }
+          }
+          return norm;
+        }
+
+        function swapScorePairText(text) {
+          return String(text || '').replace(/(\d+)\s*:\s*(\d+)/g, '$2:$1');
+        }
+
+        function orientMatchResultToScreenshot(data) {
+          if (!data || !data.found || !data.matchTitle || !data.recognized) return data;
+
+          const parts = String(data.matchTitle).split(/\s*[—–-]\s*/);
+          if (parts.length !== 2) return data;
+
+          const apiTeam1 = parts[0].trim();
+          const apiTeam2 = parts[1].trim();
+          const apiT1Norm = normalizeTeamLookupKey(apiTeam1);
+          const apiT2Norm = normalizeTeamLookupKey(apiTeam2);
+
+          const recT1Canon = resolveCanonicalTeamEn(data.recognized.team1);
+          const recT2Canon = resolveCanonicalTeamEn(data.recognized.team2);
+
+          if (!recT1Canon || !recT2Canon) return data;
+
+          const isReversed =
+            (recT1Canon === apiT2Norm || apiT2Norm.includes(recT1Canon) || recT1Canon.includes(apiT2Norm)) &&
+            (recT2Canon === apiT1Norm || apiT1Norm.includes(recT2Canon) || recT2Canon.includes(apiT1Norm));
+
+          if (!isReversed) return data;
+
+          const swappedQuarters = Array.isArray(data.quarters)
+            ? data.quarters.map(q => ({
+                ...q,
+                text: swapScorePairText(q.text)
+              }))
+            : data.quarters;
+
+          const swappedLastQuarter = data.lastQuarter
+            ? {
+                ...data.lastQuarter,
+                formatted: swapScorePairText(data.lastQuarter.formatted)
+              }
+            : data.lastQuarter;
+
+          return {
+            ...data,
+            matchTitle: `${apiTeam2} — ${apiTeam1}`,
+            totalScore: String(data.totalScore || '').replace(/(\d+)\s*:\s*(\d+)/, '$2 : $1'),
+            lastQuarter: swappedLastQuarter,
+            quarters: swappedQuarters,
+            isSwappedToScreenOrder: true
+          };
+        }
+
+        function renderScreenshotResultCard(rawData) {
+          const data = orientMatchResultToScreenshot(rawData);
           const gameUrlSafe = escapeHtml(data.gameUrl || 'https://gleague.nba.com/schedule');
           const pbpUrlSafe = escapeHtml(data.playByPlayUrl || data.gameUrl || 'https://gleague.nba.com/schedule');
 
@@ -2002,7 +2115,7 @@
             : '';
 
           const recognizedHint = (data.recognized && (data.recognized.team1 || data.recognized.team2))
-            ? `<div class="text-[11px] text-slate-500 mt-1">Распознано со скрина: ${escapeHtml(data.recognized.team1 || '?')} — ${escapeHtml(data.recognized.team2 || '?')}${data.recognized.hasOvertimeMarkOnScreen ? ' (с ОТ)' : ''}</div>`
+            ? `<div class="text-[11px] text-slate-500 mt-1">Распознано со скрина: ${escapeHtml(data.recognized.team1 || '?')} — ${escapeHtml(data.recognized.team2 || '?')}${data.recognized.hasOvertimeMarkOnScreen ? ' (с ОТ)' : ''}${data.isSwappedToScreenOrder ? ' &bull; порядок и счёт приведены к скриншоту' : ''}</div>`
             : '';
 
           screenshotResultCard.innerHTML = `
