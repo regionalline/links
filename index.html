@@ -2024,17 +2024,28 @@
           return common.length >= 1;
         }
 
-        // Разворачивает только пары счёта X:Y (сохраняя метку периода Q1/Q2/Q3/Q4/OT1 и накопительный счёт в скобках)
+        // Разворачивает счёт за период и накопительный счёт в скобках, не трогая префикс периода (Q1, Q2, OT1 и т.д.)
         function swapPeriodAndCumulativeScores(text) {
           const raw = String(text || '');
           const parenMatch = raw.match(/^(.*?)(\s*\([^)]*\))$/);
           const mainPart = parenMatch ? parenMatch[1] : raw;
           const parenPart = parenMatch ? parenMatch[2] : '';
 
-          // Заменяем первую пару счёта (счёт за сам период) и при наличии накопительный счёт внутри скобок
-          const swappedMain = mainPart.replace(/(\d+)\s*:\s*(\d+)/, '$2:$1');
+          // Отделяем метку периода в начале строки (например "Q1:" или "Q1 " или "OT1:")
+          const prefixMatch = mainPart.match(/^(\s*(?:q|ot|et|h|p|период|четверть|овертайм)\s*\d*\s*[:\-]?\s*)(.*)$/i);
+          const prefix = prefixMatch ? prefixMatch[1] : '';
+          const restMain = prefixMatch ? prefixMatch[2] : mainPart;
+
+          // Если в остатке строки есть тройка вида "A:B:C" (где A и B были склеены при перевороте), разворачиваем пару (B:C -> C:B)
+          let swappedRest = restMain;
+          if (/^\d+\s*:\s*\d+\s*:\s*\d+$/.test(restMain.trim())) {
+            swappedRest = restMain.replace(/^(\s*\d+\s*:\s*)(\d+)\s*:\s*(\d+)/, '$1$3:$2');
+          } else {
+            swappedRest = restMain.replace(/(\d+)\s*:\s*(\d+)/, '$2:$1');
+          }
+
           const swappedParen = parenPart.replace(/(\d+)\s*:\s*(\d+)/g, '$2:$1');
-          return swappedMain + swappedParen;
+          return prefix + swappedRest + swappedParen;
         }
 
         function extractTeamsFromMatchTitle(matchTitle) {
@@ -2154,9 +2165,17 @@
             let parsedQuartersCount = 0;
 
             function parsePeriodScorePair(quarterText) {
-              const withoutParens = String(quarterText || '').replace(/\([^)]*\)/g, ' ');
-              // Отделяем метку периода (Q1, Q2, Q3, Q4, OT1 и т.д.), чтобы цифры в самой метке не попали в счёт
-              const afterLabel = withoutParens.replace(/^\s*(?:q|ot|et|h|p|период|четверть|овертайм)\s*\d*\s*[:\-]?\s*/i, '');
+              const raw = String(quarterText || '');
+              const withoutParens = raw.replace(/\([^)]*\)/g, ' ').trim();
+
+              // Вариант 1: строка формата "Q23:1:35" (номер четверти склеился с очками второй команды, а очки первой команды — после второго двоеточия)
+              const mergedMatch = withoutParens.match(/^(?:q|ot|et|h|p|период|четверть|овертайм)\s*\d+\s*:\s*(\d+)\s*:\s*(\d+)/i);
+              if (mergedMatch) {
+                return [parseInt(mergedMatch[2], 10), parseInt(mergedMatch[1], 10)];
+              }
+
+              // Вариант 2: стандартная запись вида "Q1: 35:23" или "Q1 35:23"
+              const afterLabel = withoutParens.replace(/^(?:q|ot|et|h|p|период|четверть|овертайм)\s*\d*\s*[:\-]?\s*/i, '');
               const m = afterLabel.match(/(\d+)\s*:\s*(\d+)/);
               if (!m) return null;
               return [parseInt(m[1], 10), parseInt(m[2], 10)];
