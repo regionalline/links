@@ -2076,31 +2076,78 @@
           const directMatch = areTeamsMatching(recT1Canon, apiT1Norm) && areTeamsMatching(recT2Canon, apiT2Norm);
           const reversedMatch = areTeamsMatching(recT1Canon, apiT2Norm) && areTeamsMatching(recT2Canon, apiT1Norm);
 
-          // Если прямой порядок уже совпадает — ничего не переворачиваем
-          if (directMatch && !reversedMatch) return data;
-          if (!reversedMatch) return data;
+          let workingData = data;
+          let isSwappedToScreenOrder = false;
 
-          const swappedQuarters = Array.isArray(data.quarters)
-            ? data.quarters.map(q => ({
-                ...q,
-                text: swapPeriodAndCumulativeScores(q.text)
-              }))
-            : data.quarters;
+          if (reversedMatch && !directMatch) {
+            const swappedQuarters = Array.isArray(data.quarters)
+              ? data.quarters.map(q => ({
+                  ...q,
+                  text: swapPeriodAndCumulativeScores(q.text)
+                }))
+              : data.quarters;
 
-          const swappedLastQuarter = data.lastQuarter
-            ? {
-                ...data.lastQuarter,
-                formatted: swapPeriodAndCumulativeScores(data.lastQuarter.formatted)
-              }
-            : data.lastQuarter;
+            const swappedLastQuarter = data.lastQuarter
+              ? {
+                  ...data.lastQuarter,
+                  formatted: swapPeriodAndCumulativeScores(data.lastQuarter.formatted)
+                }
+              : data.lastQuarter;
+
+            workingData = {
+              ...data,
+              matchTitle: `${apiTeam2} — ${apiTeam1}`,
+              totalScore: String(data.totalScore || '').replace(/(\d+)\s*:\s*(\d+)/, '$2 : $1'),
+              lastQuarter: swappedLastQuarter,
+              quarters: swappedQuarters
+            };
+            isSwappedToScreenOrder = true;
+          }
+
+          // Убираем фантомный овертайм OT1: 0:0 (если ОТ не было на самом деле: 0:0 и счёт уже равен финальному)
+          const totalPair = String(workingData.totalScore || '').match(/(\d+)\s*:\s*(\d+)/);
+          const isZeroOtEntry = (txt) => {
+            const s = String(txt || '').trim();
+            if (!/^ot\s*\d*/i.test(s)) return false;
+            const mainPart = s.replace(/\([^)]*\)/g, '');
+            const periodScore = mainPart.match(/(\d+)\s*:\s*(\d+)/);
+            if (!periodScore) return false;
+            const otHome = parseInt(periodScore[1], 10);
+            const otAway = parseInt(periodScore[2], 10);
+            if (otHome !== 0 || otAway !== 0) return false;
+
+            const parenScore = s.match(/\((?:сч[её]т|score)?\s*(\d+)\s*:\s*(\d+)\)/i);
+            if (parenScore && totalPair) {
+              const pHome = parseInt(parenScore[1], 10);
+              const pAway = parseInt(parenScore[2], 10);
+              const tHome = parseInt(totalPair[1], 10);
+              const tAway = parseInt(totalPair[2], 10);
+              return pHome === tHome && pAway === tAway;
+            }
+            return true;
+          };
+
+          const cleanQuarters = Array.isArray(workingData.quarters)
+            ? workingData.quarters.filter(q => !isZeroOtEntry(q && q.text))
+            : workingData.quarters;
+
+          let cleanLastQuarter = workingData.lastQuarter;
+          if (cleanLastQuarter && isZeroOtEntry(cleanLastQuarter.formatted)) {
+            if (Array.isArray(cleanQuarters) && cleanQuarters.length > 0) {
+              cleanLastQuarter = {
+                ...cleanLastQuarter,
+                formatted: cleanQuarters[cleanQuarters.length - 1].text
+              };
+            } else {
+              cleanLastQuarter = null;
+            }
+          }
 
           return {
-            ...data,
-            matchTitle: `${apiTeam2} — ${apiTeam1}`,
-            totalScore: String(data.totalScore || '').replace(/(\d+)\s*:\s*(\d+)/, '$2 : $1'),
-            lastQuarter: swappedLastQuarter,
-            quarters: swappedQuarters,
-            isSwappedToScreenOrder: true
+            ...workingData,
+            quarters: cleanQuarters,
+            lastQuarter: cleanLastQuarter,
+            isSwappedToScreenOrder
           };
         }
 
@@ -2158,31 +2205,26 @@
             return [parseInt(m[1], 10), parseInt(m[2], 10)];
           }
 
-          function extractLastPbpScorePair(matchData) {
-            const candidateTexts = [];
-
-            // Сначала берём явно переданные поля play-by-play, если воркер их возвращает
+          function extractLastPlayByPlayPair(matchData) {
+            // Приоритет 1: явные поля play-by-play из ответа воркера
             if (Array.isArray(matchData.playByPlay) && matchData.playByPlay.length > 0) {
-              const lastPlay = matchData.playByPlay[matchData.playByPlay.length - 1];
-              if (typeof lastPlay === 'string') {
-                candidateTexts.push(lastPlay);
-              } else if (lastPlay && typeof lastPlay === 'object') {
-                candidateTexts.push(lastPlay.score || lastPlay.text || lastPlay.summary || '');
+              for (let i = matchData.playByPlay.length - 1; i >= 0; i--) {
+                const entry = matchData.playByPlay[i];
+                const rawEntry = typeof entry === 'string'
+                  ? entry
+                  : (entry && typeof entry === 'object' ? (entry.score || entry.text || entry.summary || '') : '');
+                const pair = parseScorePair(rawEntry);
+                if (pair) return { pair, sourceLabel: 'Play-By-Play' };
               }
             }
-            if (matchData.lastPlayScore) {
-              candidateTexts.push(String(matchData.lastPlayScore));
-            }
-            if (matchData.playByPlayLastScore) {
-              candidateTexts.push(String(matchData.playByPlayLastScore));
-            }
-
-            for (const txt of candidateTexts) {
-              const pair = parseScorePair(txt);
-              if (pair) return { pair, sourceLabel: 'Play-By-Play' };
+            for (const key of ['lastPlayScore', 'playByPlayLastScore', 'pbpLastScore', 'lastPbpScore']) {
+              if (matchData[key]) {
+                const pair = parseScorePair(String(matchData[key]));
+                if (pair) return { pair, sourceLabel: 'Play-By-Play' };
+              }
             }
 
-            // В текущей структуре ответа накопительный счёт конца события записан в скобках "(счёт X:Y)" у последнего элемента quarters или lastQuarter
+            // Приоритет 2: накопительный счёт в скобках у последнего периода/события
             const quartersArr = Array.isArray(matchData.quarters) ? matchData.quarters : [];
             for (let i = quartersArr.length - 1; i >= 0; i--) {
               const qStr = String(quartersArr[i]?.text || '');
@@ -2190,7 +2232,7 @@
               if (parenMatch) {
                 return {
                   pair: [parseInt(parenMatch[1], 10), parseInt(parenMatch[2], 10)],
-                  sourceLabel: 'последняя запись Play-By-Play / периода'
+                  sourceLabel: 'Play-By-Play (итог периода)'
                 };
               }
             }
@@ -2201,7 +2243,7 @@
               if (parenMatch) {
                 return {
                   pair: [parseInt(parenMatch[1], 10), parseInt(parenMatch[2], 10)],
-                  sourceLabel: 'последняя запись Play-By-Play / периода'
+                  sourceLabel: 'Play-By-Play (итог периода)'
                 };
               }
             }
@@ -2210,7 +2252,7 @@
           }
 
           const totalPair = parseScorePair(data.totalScore);
-          const lastPbpInfo = extractLastPbpScorePair(data);
+          const lastPbpInfo = extractLastPlayByPlayPair(data);
 
           if (totalPair && lastPbpInfo && (lastPbpInfo.pair[0] !== totalPair[0] || lastPbpInfo.pair[1] !== totalPair[1])) {
             hasScoreMismatch = true;
