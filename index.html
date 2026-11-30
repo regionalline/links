@@ -2024,8 +2024,17 @@
           return common.length >= 1;
         }
 
-        function swapScorePairText(text) {
-          return String(text || '').replace(/(\d+)\s*:\s*(\d+)/g, '$2:$1');
+        // Разворачивает только пары счёта X:Y (сохраняя метку периода Q1/Q2/Q3/Q4/OT1 и накопительный счёт в скобках)
+        function swapPeriodAndCumulativeScores(text) {
+          const raw = String(text || '');
+          const parenMatch = raw.match(/^(.*?)(\s*\([^)]*\))$/);
+          const mainPart = parenMatch ? parenMatch[1] : raw;
+          const parenPart = parenMatch ? parenMatch[2] : '';
+
+          // Заменяем первую пару счёта (счёт за сам период) и при наличии накопительный счёт внутри скобок
+          const swappedMain = mainPart.replace(/(\d+)\s*:\s*(\d+)/, '$2:$1');
+          const swappedParen = parenPart.replace(/(\d+)\s*:\s*(\d+)/g, '$2:$1');
+          return swappedMain + swappedParen;
         }
 
         function extractTeamsFromMatchTitle(matchTitle) {
@@ -2063,14 +2072,14 @@
           const swappedQuarters = Array.isArray(data.quarters)
             ? data.quarters.map(q => ({
                 ...q,
-                text: swapScorePairText(q.text)
+                text: swapPeriodAndCumulativeScores(q.text)
               }))
             : data.quarters;
 
           const swappedLastQuarter = data.lastQuarter
             ? {
                 ...data.lastQuarter,
-                formatted: swapScorePairText(data.lastQuarter.formatted)
+                formatted: swapPeriodAndCumulativeScores(data.lastQuarter.formatted)
               }
             : data.lastQuarter;
 
@@ -2144,10 +2153,17 @@
             let sumAway = 0;
             let parsedQuartersCount = 0;
 
+            function parsePeriodScorePair(quarterText) {
+              const withoutParens = String(quarterText || '').replace(/\([^)]*\)/g, ' ');
+              // Отделяем метку периода (Q1, Q2, Q3, Q4, OT1 и т.д.), чтобы цифры в самой метке не попали в счёт
+              const afterLabel = withoutParens.replace(/^\s*(?:q|ot|et|h|p|период|четверть|овертайм)\s*\d*\s*[:\-]?\s*/i, '');
+              const m = afterLabel.match(/(\d+)\s*:\s*(\d+)/);
+              if (!m) return null;
+              return [parseInt(m[1], 10), parseInt(m[2], 10)];
+            }
+
             for (const q of data.quarters) {
-              // Берём первую пару X:Y в строке четверти (очки именно за эту четверть, а не накопительный счёт в скобках)
-              const qText = String(q.text || '').replace(/\(.*?\)/g, '');
-              const qPair = parseScorePair(qText);
+              const qPair = parsePeriodScorePair(q.text);
               if (qPair) {
                 sumHome += qPair[0];
                 sumAway += qPair[1];
