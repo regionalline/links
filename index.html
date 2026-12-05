@@ -1244,7 +1244,10 @@
         async function loadRemoteLinks() {
           if (!API_URL || API_URL.includes('ВСТАВЬТЕ_СЮДА')) return;
           try {
-            const response = await fetch(API_URL);
+            const sep = API_URL.includes('?') ? '&' : '?';
+            const response = await fetch(`${API_URL}${sep}_=${Date.now()}`, {
+              cache: 'no-store'
+            });
             if (!response.ok) return;
             const remoteItems = await response.json();
             if (Array.isArray(remoteItems) && remoteItems.length > 0) {
@@ -1255,6 +1258,12 @@
             console.warn('Не удалось загрузить внешние ссылки:', err);
           }
         }
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            loadRemoteLinks();
+          }
+        });
 
         function updateChampDatalist(selectEl, datalistEl) {
           const selectedSport = selectEl.value;
